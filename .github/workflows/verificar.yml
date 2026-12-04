@@ -1,0 +1,15 @@
+name: Verificar script SQL
+on: [push, workflow_dispatch]
+jobs:
+  mysql8:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Iniciar MySQL 8
+        run: sudo systemctl start mysql.service
+      - name: Ejecutar el script completo
+        run: mysql -uroot -proot < ecobarrio_circular.sql
+      - name: Comprobar tablas y datos
+        run: |
+          mysql -uroot -proot -e "SELECT COUNT(*) AS tablas FROM information_schema.tables WHERE table_schema='ecobarrio_circular';"
+          mysql -uroot -proot -e "SELECT COUNT(*) AS entregas FROM ecobarrio_circular.entrega; SELECT COUNT(*) AS alertas FROM ecobarrio_circular.alerta_entrega;"
