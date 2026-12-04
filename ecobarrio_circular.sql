@@ -1,11 +1,11 @@
 -- =====================================================================
 -- EcoBarrio Circular - Red Comunitaria de Reciclaje y Valorización
 -- Examen final Base de Datos (ICID2241) - Universidad Gabriela Mistral
--- Autor: Benjamin Olate - Docente: Sebastián Cabezas - 6.º semestre
+-- Autores: Benjamin Olate y Cristóbal González - Docente: Sebastián Cabezas - 6.º semestre
 -- Motor: MySQL 8.0 (probado también en MariaDB 10.11)
 --
 -- Contenido del script:
---   1. DDL: creación de la base y de las 14 tablas normalizadas (3FN)
+--   1. DDL: creación de la base, 14 tablas normalizadas (3FN) e índices
 --   2. Triggers y procedimientos de apoyo
 --   3. DML: datos de ejemplo
 --
@@ -244,6 +244,18 @@ CREATE TABLE detalle_despacho (
         REFERENCES material (id_material),
     CONSTRAINT ck_detalle_despacho_valores CHECK (kilos > 0 AND precio_kg >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- 1.1 ÍNDICES SECUNDARIOS (optimización)
+-- InnoDB ya indexa las claves primarias, las UNIQUE y las claves foráneas.
+-- Estos índices apoyan los filtros más frecuentes de los informes:
+--   idx_entrega_fecha       -> consultas por período (C3, C6)
+--   idx_entrega_punto_fecha -> actividad de cada punto en un período (C4)
+--   idx_alerta_estado       -> revisión de alertas pendientes (C13)
+-- ---------------------------------------------------------------------
+CREATE INDEX idx_entrega_fecha       ON entrega (fecha_entrega);
+CREATE INDEX idx_entrega_punto_fecha ON entrega (id_punto, fecha_entrega);
+CREATE INDEX idx_alerta_estado       ON alerta_entrega (estado);
 
 -- =====================================================================
 -- 2. TRIGGERS Y PROCEDIMIENTOS DE APOYO
@@ -1060,6 +1072,34 @@ JOIN detalle_entrega de ON de.id_entrega = e.id_entrega
 JOIN material mat       ON mat.id_material = de.id_material
 GROUP BY c.id_campania, c.nombre, c.tipo_campania, c.multiplicador_puntos
 ORDER BY c.fecha_inicio;
+
+-- ---------------------------------------------------------------------
+-- C15. ANÁLISIS DE RENDIMIENTO CON EXPLAIN
+-- EXPLAIN muestra el plan de ejecución sin ejecutar la consulta:
+-- type = range/ref indica acceso por índice; type = ALL, recorrido completo.
+-- ---------------------------------------------------------------------
+-- Sin índice (se ignora a propósito para comparar): type = ALL
+EXPLAIN SELECT id_entrega, fecha_entrega, id_socio
+FROM entrega IGNORE INDEX (idx_entrega_fecha, idx_entrega_punto_fecha)
+WHERE fecha_entrega BETWEEN '2026-11-01' AND '2026-11-30';
+
+-- Con índice: type = range sobre idx_entrega_fecha
+EXPLAIN SELECT id_entrega, fecha_entrega, id_socio
+FROM entrega
+WHERE fecha_entrega BETWEEN '2026-11-01' AND '2026-11-30';
+
+EXPLAIN
+SELECT p.nombre, COUNT(e.id_entrega) AS entregas
+FROM punto_acopio p
+LEFT JOIN entrega e
+       ON e.id_punto = p.id_punto
+      AND e.fecha_entrega BETWEEN '2026-11-01' AND '2026-11-30'
+GROUP BY p.id_punto, p.nombre;
+
+EXPLAIN
+SELECT a.id_alerta, a.id_entrega, a.peso_total_kg
+FROM alerta_entrega a
+WHERE a.estado = 'PENDIENTE';
 
 -- =====================================================================
 -- 5. DML DE OPERACIÓN (ejemplos de uso diario)

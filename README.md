@@ -1,7 +1,7 @@
 # EcoBarrio Circular
 
 Proyecto final de Base de Datos (ICID2241), Universidad Gabriela Mistral.
-Benjamin Olate. Docente: Sebastián Cabezas. 6.º semestre, 2026.
+Benjamin Olate y Cristóbal González. Docente: Sebastián Cabezas. 6.º semestre, 2026.
 
 Base de datos relacional para una cooperativa de reciclaje de la Región Metropolitana.
 
